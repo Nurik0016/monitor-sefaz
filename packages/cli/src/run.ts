@@ -2,7 +2,7 @@ import { formatOverview, formatUf, staleNote } from './format.js';
 import {
   DEFAULT_SITE_URL,
   DOC_LABELS,
-  UFS,
+  parseUf,
   docKey,
   fetchStatus,
   isSiteUrl,
@@ -94,6 +94,22 @@ const MISSING: Record<ValueOption, string> = {
 function isValueOption(name: string): name is ValueOption {
   return (VALUE_OPTIONS as readonly string[]).includes(name);
 }
+/** Opções aceitas só pelo `watch`. */
+const WATCH_ONLY_OPTIONS = ['--interval', '--until-ok', '--max-wait'] as const;
+type WatchOption = (typeof WATCH_ONLY_OPTIONS)[number];
+
+function firstWatchOption(argv: readonly string[]): WatchOption | undefined {
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i] as string;
+    const eq = a.startsWith('--') ? a.indexOf('=') : -1;
+    const name = eq > 0 ? a.slice(0, eq) : a;
+    if ((WATCH_ONLY_OPTIONS as readonly string[]).includes(name)) {
+      return name as WatchOption;
+    }
+    if (isValueOption(name) && eq < 0) i++;
+  }
+  return undefined;
+}
 
 function positiveNumber(raw: string): number | null {
   const n = Number(raw);
@@ -166,10 +182,16 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     io.stderr(`comando desconhecido: ${args.command}\n\n${HELP}`);
     return EXIT_ERROR;
   }
-  const uf = args.uf?.toUpperCase();
-  if (uf !== undefined && !(UFS as readonly string[]).includes(uf)) {
-    io.stderr(`UF inválida: ${args.uf}. Use a sigla, por exemplo MT.`);
-    return EXIT_ERROR;
+  let uf: string | undefined;
+  if (args.uf !== undefined) {
+    const parsed = parseUf(args.uf);
+    if (!parsed) {
+      io.stderr(
+        `UF inválida: ${args.uf}. Use a sigla ou o nome do estado, por exemplo MT ou Mato Grosso.`
+      );
+      return EXIT_ERROR;
+    }
+    uf = parsed;
   }
   let doc: string | undefined;
   if (args.doc !== undefined) {
@@ -211,6 +233,12 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
       },
       io
     );
+  }
+
+  const watchOption = firstWatchOption(argv);
+  if (watchOption) {
+    io.stderr(`${watchOption} vale só no watch.`);
+    return EXIT_ERROR;
   }
 
   let snapshot;

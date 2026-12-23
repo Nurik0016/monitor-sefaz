@@ -15,6 +15,9 @@ O status dos webservices da SEFAZ no terminal, lido do
       ● BP-e   Operacional
       Sem leitura: NF3e.
 
+A UF pode ser a sigla (`MT`), o nome do estado com ou sem acento (`"Mato Grosso"`,
+`"São Paulo"`, `"Sao Paulo"`) ou `SEFAZ-MT`.
+
 O que o monitor não leu aparece em "Sem leitura": não dá para dizer se está no ar. A NF3e
 do MT, por exemplo, não tem fonte pública. Quando a leitura tem mais de 20 minutos, o
 quadro avisa que a coleta pode estar parada.
@@ -51,6 +54,8 @@ leitura seguinte, ele continua esperando. Serve para segurar um lote até a SEFA
 | `--interval <s>`   | Segundos entre leituras. Padrão 60, de 30 a 86400 (o site muda a cada 5 minutos)           |
 | `--until-ok`       | Espera voltar ao normal em vez de esperar cair                                             |
 | `--max-wait <min>` | Espera esse tempo, lê uma última vez e desiste: sai com `0` vigiando, `2` com `--until-ok` |
+
+Essas três opções valem só no `watch`: usá-las com `status` sai com `1`.
 
 No fim do `--max-wait`, a vigia sai com `2` se a coleta parou no meio (a última leitura tem mais
 de 20 minutos) e com `1` se nenhuma leitura deu certo. Cada leitura tem 15 segundos para

@@ -1,37 +1,56 @@
 /** Endereço público do Monitor SEFAZ; o CLI lê o `data/status.json` dele. */
 export const DEFAULT_SITE_URL = 'https://felipesauer.github.io/monitor-sefaz/';
 
-/** As 27 UFs, na ordem do site. Mantida aqui para o CLI não ter dependências. */
-export const UFS = [
-  'AC',
-  'AL',
-  'AM',
-  'AP',
-  'BA',
-  'CE',
-  'DF',
-  'ES',
-  'GO',
-  'MA',
-  'MG',
-  'MS',
-  'MT',
-  'PA',
-  'PB',
-  'PE',
-  'PI',
-  'PR',
-  'RJ',
-  'RN',
-  'RO',
-  'RR',
-  'RS',
-  'SC',
-  'SE',
-  'SP',
-  'TO',
-] as const;
+/** As 27 UFs e o nome de cada uma. Mantida aqui para o CLI não ter dependências. */
+export const UF_NAMES = {
+  AC: 'Acre',
+  AL: 'Alagoas',
+  AM: 'Amazonas',
+  AP: 'Amapá',
+  BA: 'Bahia',
+  CE: 'Ceará',
+  DF: 'Distrito Federal',
+  ES: 'Espírito Santo',
+  GO: 'Goiás',
+  MA: 'Maranhão',
+  MG: 'Minas Gerais',
+  MS: 'Mato Grosso do Sul',
+  MT: 'Mato Grosso',
+  PA: 'Pará',
+  PB: 'Paraíba',
+  PE: 'Pernambuco',
+  PI: 'Piauí',
+  PR: 'Paraná',
+  RJ: 'Rio de Janeiro',
+  RN: 'Rio Grande do Norte',
+  RO: 'Rondônia',
+  RR: 'Roraima',
+  RS: 'Rio Grande do Sul',
+  SC: 'Santa Catarina',
+  SE: 'Sergipe',
+  SP: 'São Paulo',
+  TO: 'Tocantins',
+} as const;
 
+export type Uf = keyof typeof UF_NAMES;
+export const UFS = Object.keys(UF_NAMES) as Uf[];
+
+/** Sem acento e em minúsculas, para comparar. */
+function fold(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+/** Aceita "MT", "mt", "SEFAZ-MT" ou "Mato Grosso". */
+export function parseUf(input: string): Uf | null {
+  const text = fold(input).replace(/^sefaz[\s-]*/, '');
+  const code = text.toUpperCase();
+  if (Object.hasOwn(UF_NAMES, code)) return code as Uf;
+  return UFS.find((uf) => fold(UF_NAMES[uf]) === text) ?? null;
+}
 export type State = 'OPERATIONAL' | 'CONTINGENCY' | 'SLOWDOWN' | 'DOWN' | 'ERROR';
 
 /** O pedaço do `status.json` que o CLI usa. */
@@ -126,14 +145,14 @@ export function unreadIn(
   doc?: string
 ): UnreadGap[] {
   const read = new Set(services.map((s) => `${s.document}:${s.uf}`));
+  const ufs: readonly string[] = uf ? [uf] : UFS;
   return (doc ? [doc] : DOC_ORDER)
     .map((document) => ({
       document,
-      ufs: (uf ? [uf] : UFS).filter((u) => !read.has(`${document}:${u}`)),
+      ufs: ufs.filter((u) => !read.has(`${document}:${u}`)),
     }))
     .filter((gap) => gap.ufs.length > 0);
 }
-
 /**
  * Falta leitura para dizer que o pedido está normal? Vale quando nada foi lido, ou
  * quando não veio um serviço que tem fonte.

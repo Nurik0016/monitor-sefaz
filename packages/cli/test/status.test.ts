@@ -1,8 +1,8 @@
 import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ALL_UFS } from '@monitor-sefaz/catalog';
+import { ALL_UFS, UF_INFO } from '@monitor-sefaz/catalog';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_SITE_URL, UFS, fetchStatus, servicesOf } from '../src/index.js';
+import { DEFAULT_SITE_URL, UFS, UF_NAMES, fetchStatus, parseUf, servicesOf } from '../src/index.js';
 import { SNAPSHOT, fakeFetch } from './helpers.js';
 
 describe('fetchStatus', () => {
@@ -109,5 +109,31 @@ describe('servicesOf', () => {
 describe('UFS', () => {
   it('é a mesma lista do catálogo', () => {
     expect([...UFS].sort()).toEqual([...ALL_UFS].sort());
+  });
+
+  it('tem os mesmos nomes do catálogo', () => {
+    for (const uf of ALL_UFS) {
+      expect(UF_NAMES[uf]).toBe(UF_INFO[uf].nome);
+    }
+  });
+});
+
+describe('parseUf', () => {
+  it('aceita sigla, nome do estado com ou sem acento e SEFAZ-XX', () => {
+    expect(parseUf('MT')).toBe('MT');
+    expect(parseUf('mt')).toBe('MT');
+    expect(parseUf('SEFAZ-MT')).toBe('MT');
+    expect(parseUf('sefaz mt')).toBe('MT');
+    expect(parseUf('Mato Grosso')).toBe('MT');
+    expect(parseUf('São Paulo')).toBe('SP');
+    expect(parseUf('Sao Paulo')).toBe('SP');
+    expect(parseUf('  espírito santo  ')).toBe('ES');
+  });
+
+  it('devolve null para entradas inválidas', () => {
+    expect(parseUf('')).toBeNull();
+    expect(parseUf('XX')).toBeNull();
+    expect(parseUf('SEFAZ-XX')).toBeNull();
+    expect(parseUf('toString')).toBeNull();
   });
 });

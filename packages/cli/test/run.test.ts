@@ -45,6 +45,20 @@ describe('run status UF', () => {
     expect(await run(['status', 'XX'], io)).toBe(EXIT_ERROR);
     expect(err.join('\n')).toContain('UF inválida: XX');
   });
+
+  it.each([
+    { input: 'Mato Grosso', uf: 'MT' },
+    { input: 'mato grosso', uf: 'MT' },
+    { input: 'SEFAZ-MT', uf: 'MT' },
+    { input: 'sefaz mt', uf: 'MT' },
+    { input: 'São Paulo', uf: 'SP' },
+    { input: 'Sao Paulo', uf: 'SP' },
+    { input: 'SEFAZ-SP', uf: 'SP' },
+  ])('aceita $input como $uf', async ({ input, uf }) => {
+    const { io, out } = makeIO(fakeFetch(ALL_OK));
+    expect(await run(['status', input], io)).toBe(EXIT_OK);
+    expect(out.join('\n')).toContain(`SEFAZ-${uf}`);
+  });
 });
 
 describe('run status sem UF', () => {
@@ -206,5 +220,22 @@ describe('formatUf', () => {
   it('pinta os estados só com cor ligada', () => {
     expect(formatUf(SNAPSHOT, 'MT', { color: true })).toContain('\x1b[31mIndisponível');
     expect(formatUf(SNAPSHOT, 'MT', { color: false })).not.toContain('\x1b[');
+  });
+});
+
+describe('run status com opção do watch', () => {
+  it.each([
+    { args: ['--until-ok'], option: '--until-ok' },
+    { args: ['--interval', '60'], option: '--interval' },
+    { args: ['--interval=120'], option: '--interval' },
+    { args: ['--max-wait', '10'], option: '--max-wait' },
+    { args: ['--max-wait=10'], option: '--max-wait' },
+  ])('recusa $option e diz que vale só no watch', async ({ args, option }) => {
+    const fetchImpl = vi.fn(fakeFetch(ALL_OK));
+    const { io, out, err } = makeIO(fetchImpl);
+    expect(await run(['status', 'MT', ...args], io)).toBe(EXIT_ERROR);
+    expect(err).toEqual([`${option} vale só no watch.`]);
+    expect(out).toEqual([]);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
